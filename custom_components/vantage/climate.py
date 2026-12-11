@@ -3,6 +3,7 @@
 from typing import Any, override
 
 from aiovantage.controllers import ThermostatTypes, StatusType
+from aiovantage.errors import ClientError
 from aiovantage.events import ObjectUpdated
 from aiovantage.object_interfaces import FanInterface, ThermostatInterface
 from aiovantage.objects import Temperature, Thermostat
@@ -131,20 +132,35 @@ class VantageClimateEntity(VantageEntity[ThermostatTypes], ClimateEntity):
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
 
-        # Fetch supported fan modes/speeds
+        # Fetch supported fan modes/speeds and operation modes. A failure here
+        # (e.g. a timeout while the controller is busy at startup) must not
+        # prevent the whole entity from being added, so fall back to assuming
+        # every value is supported.
         if isinstance(self.obj, FanInterface):
-            self._fan_speeds = await self.obj.get_supported_enum_values(
+            self._fan_speeds = await self._supported_or_all(
                 FanInterface, FanInterface.FanSpeed
             )
         else:
-            self._fan_modes = await self.obj.get_supported_enum_values(
+            self._fan_modes = await self._supported_or_all(
                 ThermostatInterface, ThermostatInterface.FanMode
             )
 
-        # Fetch supported operation modes
-        self._operation_modes = await self.obj.get_supported_enum_values(
+        self._operation_modes = await self._supported_or_all(
             ThermostatInterface, ThermostatInterface.OperationMode
         )
+
+    async def _supported_or_all(self, interface: Any, enum: Any) -> list[Any]:
+        try:
+            return await self.obj.get_supported_enum_values(interface, enum)
+        except ClientError as err:
+            LOGGER.warning(
+                "Could not query supported %s for %s (%s: %s); assuming all are supported",
+                enum.__name__,
+                self.entity_id,
+                type(err).__name__,
+                err,
+            )
+            return list(enum)
 
     @property
     @override
