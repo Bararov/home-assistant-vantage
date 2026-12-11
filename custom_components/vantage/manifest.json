@@ -17,9 +17,9 @@
     "custom_components.vantage"
   ],
   "requirements": [
-    "git+https://github.com/ben-j-h/aiovantage.git@v0.23.7#aiovantage==0.23.7"
+    "git+https://github.com/Bararov/aiovantage.git@v0.23.8#aiovantage==0.23.8"
   ],
-  "version": "0.16.2",
+  "version": "0.16.3",
   "zeroconf": [
     {
       "type": "_secure_aci._tcp.local.",
