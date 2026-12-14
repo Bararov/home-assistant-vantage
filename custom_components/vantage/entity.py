@@ -22,7 +22,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .config_entry import VantageConfigEntry
 from .const import DOMAIN, LOGGER
-from .device import vantage_device_info
+from .device import _via, vantage_device_info
 
 
 def add_entities_from_controller[T: SystemObject](
@@ -240,5 +240,5 @@ class VantageGMemEntity(VantageEntity[GMem]):
             manufacturer="Vantage",
             model="Variables",
             entry_type=dr.DeviceEntryType.SERVICE,
-            via_device=(DOMAIN, str(self.obj.master)),
+            **_via(str(self.obj.master)),
         )
