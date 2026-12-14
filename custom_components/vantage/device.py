@@ -178,9 +178,18 @@ def vantage_device_info(client: Vantage, obj: SystemObject) -> DeviceInfo:
             and not client.back_boxes.get(obj.parent.vid)
         ):
             # Attach the parent device for child objects (except for BackBoxes)
-            device_info["via_device"] = (DOMAIN, str(obj.parent.vid))
+            device_info.update(_via(str(obj.parent.vid)))
         else:
             # Attach the master device for all other objects
-            device_info["via_device"] = (DOMAIN, str(obj.master))
+            device_info.update(_via(str(obj.master)))
 
     return device_info
+
+
+def _via(identifier: str) -> dict:
+    """Link to a parent device by registry id (HA 2026.8+ via_device_id)."""
+    from homeassistant.core import async_get_hass
+
+    dev_reg = dr.async_get(async_get_hass())
+    parent = dev_reg.async_get_device(identifiers={(DOMAIN, identifier)})
+    return {"via_device_id": parent.id} if parent else {}

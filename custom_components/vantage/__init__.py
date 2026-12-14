@@ -13,6 +13,39 @@ from aiovantage.errors import (
 from aiovantage.events import ObjectUpdated
 from aiovantage.objects import Master
 
+# --- Local patch (Smart System Lab) ---------------------------------------
+# The aiovantage fork (ben-j-h v0.23.7) does not catch errors in
+# OmniSensor.fetch_state(). A single sensor answering "Not Initialized"
+# (e.g. right after a controller reboot) aborts the whole integration setup.
+# Upstream aiovantage >= 0.23.0 logs a warning and continues; mirror that here.
+def _patch_omnisensor() -> None:
+    try:
+        from aiovantage._objects.omni_sensor import OmniSensor
+    except ImportError:
+        return
+    if getattr(OmniSensor.fetch_state, "_ssl_patched", False):
+        return
+    _orig_fetch_state = OmniSensor.fetch_state
+
+    async def fetch_state(self):
+        try:
+            return await _orig_fetch_state(self)
+        except Exception as ex:  # noqa: BLE001
+            logging.getLogger("aiovantage").warning(
+                "Failed to fetch property level from OmniSensor %s (vid %s): %s",
+                getattr(self, "name", "?"),
+                getattr(self, "vid", "?"),
+                ex,
+            )
+            return []
+
+    fetch_state._ssl_patched = True
+    OmniSensor.fetch_state = fetch_state
+
+
+_patch_omnisensor()
+# ---------------------------------------------------------------------------
+
 from homeassistant.config_entries import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.const import (
     CONF_HOST,
